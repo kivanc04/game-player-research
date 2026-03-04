@@ -1,6 +1,6 @@
-respondent_id,favorite_game,How often do you play mobile games?,What motivates you to keep playing Brawl Stars?,What usually makes you stop playing a mobile game?
-1,Brawl Stars,Daily,Progression/Rewards,Too grindy
-2,Clash Royale,A few times a week,Friends/Team,Pay-to-win
-3,Clash of Clans,Daily,Competition/Ranking,Repetitive
-4,Brawl Stars,Rarely,New Content/Updates,Boring/poor fit
-5,Brawl Stars,Daily,Progression/Rewards,Toxic community
+respondent_id,favorite_game,How often do you play mobile games?,What motivates you to keep playing Brawl Stars?,What usually makes you stop playing a mobile game?,fun_score,frustration_score,session_minutes,spend_level,region
+1,Brawl Stars,Daily,Competition,Pay-to-win,8,3,24,Low,EU
+2,Clash Royale,A few times a week,Progression,Too grindy,6,6,18,Mid,NA
+3,Clash of Clans,Daily,Social / Friends,Boring / repetitive,9,2,35,Low,EU
+4,Brawl Stars,Rarely,Casual fun,Toxic community,5,7,10,None,TR
+5,Brawl Stars,Daily,New content / updates,Too grindy,7,4,28,Mid,EU
