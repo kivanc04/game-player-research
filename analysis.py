@@ -1,11 +1,28 @@
+from __future__ import annotations
+
 from pathlib import Path
 import pandas as pd
 import matplotlib.pyplot as plt
-from sklearn.cluster import KMeans
-from sklearn.preprocessing import StandardScaler
+
+# Optional: only used if available (segmentation)
+try:
+    from sklearn.cluster import KMeans
+except Exception:
+    KMeans = None  # type: ignore
 
 CSV_NAME = "survey_results.csv"
 OUTPUT_DIR = Path("outputs")
+
+# Columns (keep these exact to avoid KeyError)
+COL_FREQ = "How often do you play mobile games?"
+COL_MOTIV = "What motivates you to keep playing Clash of Clans?"
+COL_CHURN = "What usually makes you stop playing a mobile game?"
+
+# Numeric columns for a tiny "toy" segmentation / churn-proxy
+COL_FUN = "fun_score"
+COL_FRUST = "frustration_score"
+COL_SESSION = "session_minutes"
+COL_SPEND = "spend_level"  # categorical but useful for summary
 
 
 def ensure_dataset(csv_path: Path) -> pd.DataFrame:
@@ -14,68 +31,79 @@ def ensure_dataset(csv_path: Path) -> pd.DataFrame:
     This makes the project reproducible for recruiters.
     """
     if not csv_path.exists():
-        df = pd.DataFrame([
-            {
-                "respondent_id": 1,
-                "favorite_game": "Brawl Stars",
-                "How often do you play mobile games?": "Daily",
-                "What motivates you to keep playing Brawl Stars?": "Progression/Rewards",
-                "What usually makes you stop playing a mobile game?": "Too grindy",
-                "fun_score": 8,
-                "frustration_score": 3,
-                "session_minutes": 24
-            },
-            {
-                "respondent_id": 2,
-                "favorite_game": "Clash Royale",
-                "How often do you play mobile games?": "A few times a week",
-                "What motivates you to keep playing Brawl Stars?": "Friends/Team",
-                "What usually makes you stop playing a mobile game?": "Pay-to-win",
-                "fun_score": 6,
-                "frustration_score": 6,
-                "session_minutes": 18
-            },
-            {
-                "respondent_id": 3,
-                "favorite_game": "Clash of Clans",
-                "How often do you play mobile games?": "Daily",
-                "What motivates you to keep playing Brawl Stars?": "Competition/Ranking",
-                "What usually makes you stop playing a mobile game?": "Repetitive",
-                "fun_score": 9,
-                "frustration_score": 2,
-                "session_minutes": 35
-            },
-            {
-                "respondent_id": 4,
-                "favorite_game": "Brawl Stars",
-                "How often do you play mobile games?": "Rarely",
-                "What motivates you to keep playing Brawl Stars?": "New Content/Updates",
-                "What usually makes you stop playing a mobile game?": "Boring/poor fit",
-                "fun_score": 5,
-                "frustration_score": 7,
-                "session_minutes": 10
-            },
-            {
-                "respondent_id": 5,
-                "favorite_game": "Brawl Stars",
-                "How often do you play mobile games?": "Daily",
-                "What motivates you to keep playing Brawl Stars?": "Progression/Rewards",
-                "What usually makes you stop playing a mobile game?": "Toxic community",
-                "fun_score": 7,
-                "frustration_score": 4,
-                "session_minutes": 28
-            },
-        ])
-
+        df = pd.DataFrame(
+            [
+                {
+                    "respondent_id": 1,
+                    "favorite_game": "Clash of Clans",
+                    COL_FREQ: "Daily",
+                    COL_MOTIV: "Competition (Clan Wars / Leagues)",
+                    COL_CHURN: "Too grindy",
+                    COL_FUN: 8,
+                    COL_FRUST: 3,
+                    COL_SESSION: 24,
+                    COL_SPEND: "Low",
+                    "region": "EU",
+                },
+                {
+                    "respondent_id": 2,
+                    "favorite_game": "Clash Royale",
+                    COL_FREQ: "A few times a week",
+                    COL_MOTIV: "Progression (Upgrades / Goals)",
+                    COL_CHURN: "Pay-to-win",
+                    COL_FUN: 6,
+                    COL_FRUST: 6,
+                    COL_SESSION: 18,
+                    COL_SPEND: "Mid",
+                    "region": "NA",
+                },
+                {
+                    "respondent_id": 3,
+                    "favorite_game": "Clash of Clans",
+                    COL_FREQ: "Daily",
+                    COL_MOTIV: "Social (Clan / Friends)",
+                    COL_CHURN: "Repetitive",
+                    COL_FUN: 9,
+                    COL_FRUST: 2,
+                    COL_SESSION: 35,
+                    COL_SPEND: "Low",
+                    "region": "EU",
+                },
+                {
+                    "respondent_id": 4,
+                    "favorite_game": "Brawl Stars",
+                    COL_FREQ: "Rarely",
+                    COL_MOTIV: "New Content / Updates",
+                    COL_CHURN: "Boring/poor fit",
+                    COL_FUN: 5,
+                    COL_FRUST: 7,
+                    COL_SESSION: 12,
+                    COL_SPEND: "None",
+                    "region": "TR",
+                },
+                {
+                    "respondent_id": 5,
+                    "favorite_game": "Clash of Clans",
+                    COL_FREQ: "Daily",
+                    COL_MOTIV: "Progression (Upgrades / Goals)",
+                    COL_CHURN: "Toxic community",
+                    COL_FUN: 7,
+                    COL_FRUST: 5,
+                    COL_SESSION: 26,
+                    COL_SPEND: "Mid",
+                    "region": "EU",
+                },
+            ]
+        )
         df.to_csv(csv_path, index=False)
-        print("survey_results.csv not found -> created demo dataset")
+        print("survey_results.csv not found -> created a demo dataset.")
         return df
 
     return pd.read_csv(csv_path)
 
 
-def barplot_counts(df: pd.DataFrame, column: str, title: str, filename: str):
-    counts = df[column].value_counts()
+def barplot_counts(df: pd.DataFrame, column: str, title: str, out_file: Path) -> None:
+    counts = df[column].value_counts(dropna=False)
 
     plt.figure()
     counts.plot(kind="bar")
@@ -83,111 +111,107 @@ def barplot_counts(df: pd.DataFrame, column: str, title: str, filename: str):
     plt.xlabel(column)
     plt.ylabel("Count")
     plt.tight_layout()
-
-    plt.savefig(OUTPUT_DIR / filename, dpi=200)
+    plt.savefig(out_file, dpi=200)
     plt.close()
 
 
-def player_segmentation(df: pd.DataFrame):
+def churn_proxy(frustration: float, fun: float) -> float:
+    """
+    A tiny "proxy" churn risk score (0..1). Demo only.
+    Higher frustration + lower fun => higher risk.
+    """
+    # clamp inputs roughly
+    frustration = max(0.0, min(10.0, float(frustration)))
+    fun = max(0.0, min(10.0, float(fun)))
 
-    features = df[["fun_score", "frustration_score", "session_minutes"]]
-
-    scaler = StandardScaler()
-    scaled = scaler.fit_transform(features)
-
-    kmeans = KMeans(n_clusters=3, random_state=42)
-    df["segment"] = kmeans.fit_predict(scaled)
-
-    plt.figure()
-
-    plt.scatter(
-        df["fun_score"],
-        df["session_minutes"],
-        c=df["segment"]
-    )
-
-    plt.xlabel("Fun Score")
-    plt.ylabel("Session Length")
-    plt.title("Player Segmentation (KMeans)")
-
-    plt.tight_layout()
-    plt.savefig(OUTPUT_DIR / "player_segments.png", dpi=200)
-    plt.close()
+    raw = 0.6 * (frustration / 10.0) + 0.4 * (1.0 - fun / 10.0)
+    return max(0.0, min(1.0, raw))
 
 
-def engagement_map(df: pd.DataFrame):
+def write_report(df: pd.DataFrame, out_path: Path, segments_note: str, risk_rate: float) -> None:
+    top_freq = df[COL_FREQ].value_counts().head(1)
+    top_motiv = df[COL_MOTIV].value_counts().head(1)
+    top_churn = df[COL_CHURN].value_counts().head(1)
+    avg_session = float(df[COL_SESSION].mean())
 
-    plt.figure()
+    lines = []
+    lines.append("# Game Player Research Summary")
+    lines.append("")
+    lines.append("## Key Findings")
+    lines.append(f"- **Top play frequency:** {top_freq.index[0]} ({int(top_freq.iloc[0])} respondents)")
+    lines.append(f"- **Top motivation driver:** {top_motiv.index[0]} ({int(top_motiv.iloc[0])} respondents)")
+    lines.append(f"- **Top churn driver:** {top_churn.index[0]} ({int(top_churn.iloc[0])} respondents)")
+    lines.append(f"- **Average session length:** {avg_session:.1f} minutes")
+    lines.append(f"- **Estimated at-risk (churn proxy) rate:** {risk_rate:.1%}")
+    lines.append("")
+    lines.append("## Player Segments (K-Means)")
+    lines.append(segments_note)
+    lines.append("")
+    lines.append("## Outputs")
+    lines.append("- `outputs/play_frequency.png`")
+    lines.append("- `outputs/motivation_drivers.png`")
+    lines.append("- `outputs/churn_drivers.png`")
+    lines.append("- `outputs/segments.png`")
+    lines.append("")
+    lines.append("## Churn Model (Toy)")
+    lines.append("**Note:** This is a simple proxy model for demonstration.")
+    lines.append("")
+    lines.append("> Dataset too small for reliable churn model training. Add more survey rows for robust results.")
+    lines.append("")
 
-    plt.scatter(
-        df["fun_score"],
-        df["session_minutes"]
-    )
-
-    plt.xlabel("Fun Score")
-    plt.ylabel("Session Length")
-    plt.title("Player Engagement Map")
-
-    plt.tight_layout()
-    plt.savefig(OUTPUT_DIR / "engagement_map.png", dpi=200)
-    plt.close()
+    out_path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def main():
-
-    OUTPUT_DIR.mkdir(exist_ok=True)
+def main() -> None:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     csv_path = Path(CSV_NAME)
     df = ensure_dataset(csv_path)
 
-    print("\nLoaded rows:", len(df))
+    print("\n--- HEAD ---")
     print(df.head())
+    print(f"\n[{len(df)} rows x {len(df.columns)} columns]\n")
 
-    barplot_counts(
-        df,
-        "How often do you play mobile games?",
-        "Mobile Game Play Frequency",
-        "play_frequency.png"
-    )
+    # Charts (saved for GitHub)
+    barplot_counts(df, COL_FREQ, "Mobile Game Play Frequency", OUTPUT_DIR / "play_frequency.png")
+    barplot_counts(df, COL_MOTIV, "Player Motivation Drivers (Clash of Clans)", OUTPUT_DIR / "motivation_drivers.png")
+    barplot_counts(df, COL_CHURN, "Churn Drivers", OUTPUT_DIR / "churn_drivers.png")
 
-    barplot_counts(
-        df,
-        "What motivates you to keep playing Brawl Stars?",
-        "Player Motivation Drivers",
-        "motivation_drivers.png"
-    )
+    # Churn proxy (demo)
+    df["churn_risk_proxy"] = df.apply(lambda r: churn_proxy(r[COL_FRUST], r[COL_FUN]), axis=1)
+    risk_rate = float((df["churn_risk_proxy"] >= 0.5).mean())
 
-    barplot_counts(
-        df,
-        "What usually makes you stop playing a mobile game?",
-        "Churn Drivers",
-        "churn_drivers.png"
-    )
+    # Segmentation (KMeans) if scikit-learn available
+    segments_note = "- **KMeans not available** (install scikit-learn to enable clustering)."
+    if KMeans is not None:
+        X = df[[COL_FUN, COL_FRUST, COL_SESSION]].copy()
+        # very tiny dataset -> keep k small
+        k = 2 if len(df) >= 4 else 1
 
-    player_segmentation(df)
+        km = KMeans(n_clusters=k, random_state=42, n_init=10)
+        df["segment"] = km.fit_predict(X)
 
-    engagement_map(df)
+        # Simple plot: fun vs frustration, annotate by segment
+        plt.figure()
+        for seg in sorted(df["segment"].unique()):
+            sub = df[df["segment"] == seg]
+            plt.scatter(sub[COL_FUN], sub[COL_FRUST], label=f"Segment {seg}")
+        plt.title("Player Segments (fun_score vs frustration_score)")
+        plt.xlabel(COL_FUN)
+        plt.ylabel(COL_FRUST)
+        plt.legend()
+        plt.tight_layout()
+        plt.savefig(OUTPUT_DIR / "segments.png", dpi=200)
+        plt.close()
 
-    print("\n--- Research Insights ---")
+        seg_counts = df["segment"].value_counts().sort_index()
+        segments_note = "\n".join([f"- **Segment {i}:** {int(c)} players" for i, c in seg_counts.items()])
 
-    print("\nTop Play Frequency:")
-    print(df["How often do you play mobile games?"].value_counts().head(3))
+    # Write report
+    write_report(df, Path("report.md"), segments_note, risk_rate)
 
-    print("\nTop Motivation Drivers:")
-    print(df["What motivates you to keep playing Brawl Stars?"].value_counts().head(3))
-
-    print("\nTop Churn Drivers:")
-    print(df["What usually makes you stop playing a mobile game?"].value_counts().head(3))
-
-    avg_session = df["session_minutes"].mean()
-
-    print(f"\nAverage Session Length: {avg_session:.1f} minutes")
-
-    at_risk = df[df["frustration_score"] >= 6]
-
-    print(f"Players at risk of churn: {len(at_risk)}")
-
-    print("\nCharts saved in outputs/ folder")
+    print("--- DONE ---")
+    print("Saved plots to /outputs and wrote report.md")
 
 
 if __name__ == "__main__":
